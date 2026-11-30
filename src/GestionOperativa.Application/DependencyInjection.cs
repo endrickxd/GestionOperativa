@@ -1,6 +1,7 @@
 ﻿using FluentValidation;
 using GestionOperativa.Application.Features.Auth;
 using GestionOperativa.Application.Features.Clientes;
+using GestionOperativa.Application.Features.Facturas;
 using GestionOperativa.Application.Features.Inventario;
 using GestionOperativa.Application.Features.Productos;
 using GestionOperativa.Application.Features.Usuarios;
@@ -20,7 +21,7 @@ public static class DependencyInjection
         services.AddScoped<IClienteService, ClienteService>();
         services.AddScoped<IUsuarioService, UsuarioService>();
         services.AddScoped<IInventarioService, InventarioService>();   // <-- nueva
-
+        services.AddScoped<IFacturaService, FacturaService>();   // <-- nueva
         return services;
     }
 }
