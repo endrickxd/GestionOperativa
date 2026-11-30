@@ -40,8 +40,15 @@ public class Producto : BaseEntity
         if (cantidad > StockActual)
             throw new InvalidOperationException($"Stock insuficiente de '{Nombre}'. Disponible: {StockActual}.");
         StockActual -= cantidad;
+
+    }
+    public void AjustarStock(int nuevoStock)
+    {
+        if (nuevoStock < 0) throw new ArgumentException("El stock no puede ser negativo.");
+        StockActual = nuevoStock;
     }
 
+    public void Desactivar() => Activo = false;
     public void Actualizar(string nombre, decimal precio, int stockMinimo, string? descripcion)
     {
         Nombre = nombre.Trim();

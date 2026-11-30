@@ -18,4 +18,11 @@ public class Cliente : BaseEntity
         Email = email;
         Telefono = telefono;
     }
+
+    public void Actualizar(string nombre, string? email, string? telefono)
+    {
+        Nombre = nombre.Trim();
+        Email = email;
+        Telefono = telefono;
+    }
 }
