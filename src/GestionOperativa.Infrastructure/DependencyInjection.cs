@@ -1,4 +1,5 @@
 ﻿using GestionOperativa.Application.Common.Interfaces;
+using GestionOperativa.Application.Features.Facturas;
 using GestionOperativa.Infrastructure.Persistence;
 using GestionOperativa.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,8 @@ public static class DependencyInjection
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();   // <-- nueva
+       
+        services.AddSingleton<IFacturaPdfGenerator, FacturaPdfGenerator>();   // <-- nueva
 
         return services;
     }
