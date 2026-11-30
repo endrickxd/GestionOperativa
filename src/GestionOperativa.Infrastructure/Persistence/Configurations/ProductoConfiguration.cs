@@ -17,7 +17,7 @@ public class ProductoConfiguration : IEntityTypeConfiguration<Producto>
         builder.Property(p => p.PrecioVenta).HasPrecision(18, 2);
 
         builder.HasIndex(p => p.Codigo).IsUnique();
-
-        builder.Ignore(p => p.BajoMinimo); // propiedad calculada, no es columna
+        builder.Property<byte[]>("RowVersion").IsRowVersion(); 
+        builder.Ignore(p => p.BajoMinimo); 
     }
 }
