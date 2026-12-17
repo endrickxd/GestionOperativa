@@ -1,40 +1,132 @@
-﻿using FluentValidation;
+using FluentValidation;
 using GestionOperativa.Application.Common.Exceptions;
 using GestionOperativa.Application.Common.Interfaces;
 using GestionOperativa.Application.Common.Models;
+using GestionOperativa.Application.Common.Utils;
 using GestionOperativa.Domain.Entities;
 using GestionOperativa.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace GestionOperativa.Application.Features.Facturas;
 
+public record LineaFacturaRequest(int ProductoId, int Cantidad);
+
+public record CrearFacturaRequest(int ClienteId, List<LineaFacturaRequest> Lineas);
+
+public record AnularFacturaRequest(string Motivo);
+
+public record DetalleFacturaDto(
+    int ProductoId, string NombreProducto, int Cantidad, decimal PrecioUnitario, decimal Subtotal);
+
+public record FacturaDto(
+    int Id, string Numero, DateTime Fecha,
+    int ClienteId, string ClienteNombre, string ClienteIdentificacion,
+    string Vendedor, decimal PorcentajeIva,
+    decimal Subtotal, decimal Iva, decimal Total,
+    bool Anulada, string? MotivoAnulacion,
+    IReadOnlyList<DetalleFacturaDto> Detalles);
+
+public record FacturaResumenDto(
+    int Id, string Numero, DateTime Fecha, string Cliente,
+    decimal Subtotal, decimal Iva, decimal Total, bool Anulada);
+
+public record FacturaFiltro(
+    string? Buscar = null, int? ClienteId = null,
+    DateTime? Desde = null, DateTime? Hasta = null,
+    bool? Anulada = null, int Pagina = 1, int TamanoPagina = 10);
+
+public record FacturaConfigDto(decimal PorcentajeIva);
+
+/// <summary>Configuración de facturación (se lee de appsettings en la capa de infraestructura).</summary>
+public class FacturacionOptions
+{
+    public decimal PorcentajeIva { get; set; } = 15m;
+}
+
+public class LineaFacturaRequestValidator : AbstractValidator<LineaFacturaRequest>
+{
+    public LineaFacturaRequestValidator()
+    {
+        RuleFor(x => x.ProductoId).GreaterThan(0).WithMessage("Selecciona un producto.");
+        RuleFor(x => x.Cantidad)
+            .GreaterThan(0).WithMessage("La cantidad debe ser mayor a cero.")
+            .LessThanOrEqualTo(10_000).WithMessage("La cantidad es demasiado alta.");
+    }
+}
+
+public class CrearFacturaRequestValidator : AbstractValidator<CrearFacturaRequest>
+{
+    public CrearFacturaRequestValidator()
+    {
+        RuleFor(x => x.ClienteId).GreaterThan(0).WithMessage("Selecciona un cliente.");
+
+        RuleFor(x => x.Lineas)
+            .Cascade(CascadeMode.Stop)
+            .NotNull().WithMessage("La factura debe tener al menos un producto.")
+            .NotEmpty().WithMessage("La factura debe tener al menos un producto.")
+            .Must(l => l.Count <= 100).WithMessage("Una factura no puede tener más de 100 líneas.")
+            .Must(l => l.Select(x => x.ProductoId).Distinct().Count() == l.Count)
+            .WithMessage("No repitas el mismo producto en varias líneas; suma las cantidades.");
+
+        RuleForEach(x => x.Lineas).SetValidator(new LineaFacturaRequestValidator());
+    }
+}
+
+public class AnularFacturaRequestValidator : AbstractValidator<AnularFacturaRequest>
+{
+    public AnularFacturaRequestValidator()
+    {
+        RuleFor(x => x.Motivo)
+            .NotEmpty().WithMessage("El motivo de la anulación es obligatorio.")
+            .MaximumLength(200).WithMessage("El motivo no puede superar 200 caracteres.");
+    }
+}
+
+/// <summary>La interfaz vive en Application; QuestPDF se implementa en Infrastructure.</summary>
+public interface IFacturaPdfGenerator
+{
+    byte[] Generar(FacturaDto factura);
+}
+
+public interface IFacturaService
+{
+    FacturaConfigDto ObtenerConfiguracion();
+    Task<FacturaDto> CrearAsync(CrearFacturaRequest request, int usuarioId, CancellationToken ct = default);
+    Task<FacturaDto> ObtenerAsync(int id, CancellationToken ct = default);
+    Task<PagedResult<FacturaResumenDto>> ListarAsync(FacturaFiltro filtro, CancellationToken ct = default);
+    Task AnularAsync(int id, AnularFacturaRequest request, int usuarioId, CancellationToken ct = default);
+    Task<(byte[] Contenido, string NombreArchivo)> GenerarPdfAsync(int id, CancellationToken ct = default);
+}
+
 public class FacturaService : IFacturaService
 {
-    // Cámbialo por el porcentaje de IVA de tu país
-    private const decimal PorcentajeIva = 15m;
-
     private readonly IAppDbContext _db;
+    private readonly FacturacionOptions _opciones;
     private readonly IValidator<CrearFacturaRequest> _crearValidator;
     private readonly IValidator<AnularFacturaRequest> _anularValidator;
     private readonly IFacturaPdfGenerator _pdf;
 
-    public FacturaService(IAppDbContext db,
+    public FacturaService(IAppDbContext db, FacturacionOptions opciones,
         IValidator<CrearFacturaRequest> crearValidator,
         IValidator<AnularFacturaRequest> anularValidator,
         IFacturaPdfGenerator pdf)
     {
         _db = db;
+        _opciones = opciones;
         _crearValidator = crearValidator;
         _anularValidator = anularValidator;
         _pdf = pdf;
     }
 
+    public FacturaConfigDto ObtenerConfiguracion() => new(_opciones.PorcentajeIva);
+
     public async Task<FacturaDto> CrearAsync(CrearFacturaRequest request, int usuarioId, CancellationToken ct = default)
     {
         await _crearValidator.ValidateAndThrowAsync(request, ct);
 
-        if (!await _db.Clientes.AnyAsync(c => c.Id == request.ClienteId, ct))
-            throw new NotFoundException(nameof(Cliente), request.ClienteId);
+        var cliente = await _db.Clientes.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == request.ClienteId && c.Activo, ct)
+            ?? throw new NotFoundException(nameof(Cliente), request.ClienteId);
 
         // Carga todos los productos de una vez (una sola consulta)
         var ids = request.Lineas.Select(l => l.ProductoId).ToList();
@@ -42,18 +134,18 @@ public class FacturaService : IFacturaService
             .Where(p => ids.Contains(p.Id) && p.Activo)
             .ToDictionaryAsync(p => p.Id, ct);
 
-        var faltante = ids.FirstOrDefault(id => !productos.ContainsKey(id));
-        if (faltante != 0)
-            throw new NotFoundException(nameof(Producto), faltante);
+        foreach (var id in ids)
+            if (!productos.ContainsKey(id))
+                throw new NotFoundException(nameof(Producto), id);
 
         var numero = await SiguienteNumeroAsync(ct);
-        var factura = new Factura(numero, request.ClienteId, usuarioId, PorcentajeIva);
+        var factura = new Factura(numero, cliente.Id, usuarioId, _opciones.PorcentajeIva);
 
         foreach (var linea in request.Lineas)
         {
             var producto = productos[linea.ProductoId];
 
-            // Descuenta stock; si no alcanza, el dominio lanza InvalidOperationException (409)
+            // Descuenta stock; si no alcanza, el dominio lanza DomainException (409)
             factura.AgregarDetalle(producto, linea.Cantidad);
 
             _db.Movimientos.Add(new MovimientoInventario(
@@ -62,7 +154,7 @@ public class FacturaService : IFacturaService
         }
 
         _db.Facturas.Add(factura);
-        await GuardarAsync(ct);   // factura + detalles + movimientos + stock, en una transacción
+        await GuardarAsync(ct);   // factura + detalles + movimientos + stock, en una sola transacción
 
         return await ObtenerAsync(factura.Id, ct);
     }
@@ -102,16 +194,18 @@ public class FacturaService : IFacturaService
         if (filtro.Anulada.HasValue)
             query = query.Where(f => f.Anulada == filtro.Anulada.Value);
 
-        if (filtro.Desde.HasValue)
-            query = query.Where(f => f.CreadoEn >= filtro.Desde.Value.Date);
+        var desde = FechaUtil.InicioDiaUtc(filtro.Desde);
+        if (desde.HasValue)
+            query = query.Where(f => f.CreadoEn >= desde.Value);
 
-        if (filtro.Hasta.HasValue)
-            query = query.Where(f => f.CreadoEn < filtro.Hasta.Value.Date.AddDays(1));
+        var hasta = FechaUtil.FinDiaExclusivoUtc(filtro.Hasta);
+        if (hasta.HasValue)
+            query = query.Where(f => f.CreadoEn < hasta.Value);
 
         var total = await query.CountAsync(ct);
 
-        // Subtotal, Iva y Total son propiedades calculadas (EF las ignora),
-        // así que el subtotal se suma en SQL y el IVA se calcula en memoria.
+        // Subtotal, Iva y Total son propiedades calculadas (EF las ignora):
+        // el subtotal se suma en SQL y el IVA se calcula en memoria.
         var filas = await query
             .OrderByDescending(f => f.CreadoEn)
             .ThenByDescending(f => f.Id)
@@ -131,7 +225,7 @@ public class FacturaService : IFacturaService
 
         var items = filas.Select(f =>
         {
-            var iva = Math.Round(f.Subtotal * f.PorcentajeIva / 100m, 2);
+            var iva = Factura.CalcularIva(f.Subtotal, f.PorcentajeIva);
             return new FacturaResumenDto(f.Id, f.Numero, f.Fecha, f.Cliente,
                 f.Subtotal, iva, f.Subtotal + iva, f.Anulada);
         }).ToList();
@@ -165,7 +259,7 @@ public class FacturaService : IFacturaService
                 usuarioId, $"Anulación {factura.Numero}: {request.Motivo.Trim()}"));
         }
 
-        factura.Anular();
+        factura.Anular(request.Motivo);
         await GuardarAsync(ct);
     }
 
@@ -212,7 +306,8 @@ public class FacturaService : IFacturaService
         f.Id, f.Numero, f.CreadoEn,
         f.ClienteId, f.Cliente!.Nombre, f.Cliente.Identificacion,
         vendedor, f.PorcentajeIva,
-        f.Subtotal, f.Iva, f.Total, f.Anulada,
+        f.Subtotal, f.Iva, f.Total,
+        f.Anulada, f.MotivoAnulacion,
         f.Detalles.Select(d => new DetalleFacturaDto(
             d.ProductoId, d.NombreProducto, d.Cantidad, d.PrecioUnitario, d.Subtotal)).ToList());
 }

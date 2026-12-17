@@ -1,9 +1,10 @@
-﻿using FluentValidation;
+using FluentValidation;
 using GestionOperativa.Application.Features.Auth;
 using GestionOperativa.Application.Features.Clientes;
 using GestionOperativa.Application.Features.Facturas;
 using GestionOperativa.Application.Features.Inventario;
 using GestionOperativa.Application.Features.Productos;
+using GestionOperativa.Application.Features.Reportes;
 using GestionOperativa.Application.Features.Usuarios;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,11 +18,13 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
 
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUsuarioService, UsuarioService>();
         services.AddScoped<IProductoService, ProductoService>();
         services.AddScoped<IClienteService, ClienteService>();
-        services.AddScoped<IUsuarioService, UsuarioService>();
-        services.AddScoped<IInventarioService, InventarioService>();   // <-- nueva
-        services.AddScoped<IFacturaService, FacturaService>();   // <-- nueva
+        services.AddScoped<IInventarioService, InventarioService>();
+        services.AddScoped<IFacturaService, FacturaService>();
+        services.AddScoped<IReporteService, ReporteService>();
+
         return services;
     }
 }
