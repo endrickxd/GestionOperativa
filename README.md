@@ -1,76 +1,53 @@
-# Gestión Operativa — Facturación e Inventario (multi-rol)
+# Gestión Operativa
 
-Sistema web para administrar **productos e insumos**, **stock con alertas de mínimo**, **facturación con recibo en PDF**,
-**reportes** y **usuarios con roles**. Backend en **.NET 8** (Clean Architecture + JWT) y front en **Angular 19**.
+Sistema web de **facturación e inventario** con acceso por roles. Permite llevar el control de productos e insumos, emitir facturas con recibo en PDF, vigilar el stock con alertas de mínimo y consultar reportes de ventas, todo desde una interfaz moderna con tema claro y oscuro.
 
-## Funcionalidades
+Es una aplicación pensada para pequeños y medianos negocios que necesitan ordenar su operación diaria: saber qué hay en inventario, qué se vendió, a quién y cuánto.
 
-| Módulo | Qué hace |
+## ¿Qué hace?
+
+- **Productos e insumos:** catálogo con precio, unidad y stock mínimo.
+- **Inventario:** entradas, salidas y ajustes, con historial completo de movimientos y alertas cuando el stock baja del mínimo.
+- **Facturación:** facturas con IVA, descuento automático de stock, recibo en PDF y anulación con motivo (el stock se devuelve).
+- **Clientes:** directorio con búsqueda y paginación.
+- **Reportes:** dashboard con ventas, productos más vendidos, stock valorizado y exportación a CSV.
+- **Usuarios y seguridad:** inicio de sesión con JWT, roles y validaciones en el front y en el servidor.
+
+## Roles y permisos
+
+| Rol | Qué puede hacer |
 |---|---|
-| Autenticación | Login con JWT, expiración, límite de intentos, sesión invalidada si el usuario se desactiva o cambia de rol |
-| Productos / insumos | CRUD con validaciones, tipo (producto se vende, insumo es de uso interno), stock mínimo, desactivación lógica |
-| Inventario | Entradas, salidas y ajustes (solo Administrador); historial filtrable por tipo y fechas; alertas bajo mínimo; export CSV |
-| Facturación | Facturas con IVA configurable, descuento automático de stock, **PDF**, anulación con motivo (devuelve stock) |
-| Clientes | CRUD con validaciones, búsqueda y paginación |
-| Reportes | Dashboard, ventas por período (CSV), más vendidos, stock valorizado (CSV) |
-| Usuarios | Alta, edición, activar/desactivar, restablecer contraseña, cambio de contraseña propia |
+| **Administrador** | Todo: gestionar usuarios, productos y clientes, registrar entradas, salidas y ajustes de inventario, emitir y anular facturas, ver reportes y exportar CSV. |
+| **Operador** | Trabajo diario: crear y editar productos y clientes, registrar entradas y salidas de inventario y emitir facturas. No puede anular facturas, hacer ajustes, ver reportes ni gestionar usuarios. |
+| **Auditor** | Solo lectura y control: consulta productos, clientes, facturas e inventario, ve los reportes y exporta CSV. No puede crear ni modificar nada. |
 
-### Permisos por rol
+## Stack tecnológico
 
-| Acción | Administrador | Operador | Auditor |
-|---|:-:|:-:|:-:|
-| Consultar productos, clientes, facturas, inventario, dashboard | ✅ | ✅ | ✅ |
-| Crear/editar productos y clientes | ✅ | ✅ | ❌ |
-| Entradas y salidas de inventario, emitir facturas | ✅ | ✅ | ❌ |
-| Ajustes de inventario, anular facturas, desactivar registros | ✅ | ❌ | ❌ |
-| Reportes y exportaciones CSV | ✅ | ❌ | ✅ |
-| Gestión de usuarios | ✅ | ❌ | ❌ |
-
-## Arquitectura
+| Capa | Tecnologías |
+|---|---|
+| **Frontend** | ![Angular](https://img.shields.io/badge/Angular_19-DD0031?logo=angular&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![RxJS](https://img.shields.io/badge/RxJS-B7178C?logo=reactivex&logoColor=white) ![CSS3](https://img.shields.io/badge/CSS3-1572B6?logo=css3&logoColor=white) |
+| **Backend** | ![.NET 8](https://img.shields.io/badge/.NET_8-512BD4?logo=dotnet&logoColor=white) ![C#](https://img.shields.io/badge/C%23-512BD4?logo=csharp&logoColor=white) ![ASP.NET Core](https://img.shields.io/badge/ASP.NET_Core-5C2D91?logo=dotnet&logoColor=white) |
+| **Base de datos** | ![SQL Server](https://img.shields.io/badge/SQL_Server-CC2927?logo=microsoftsqlserver&logoColor=white) ![EF Core](https://img.shields.io/badge/EF_Core_8-512BD4?logo=dotnet&logoColor=white) |
+| **Seguridad** | ![JWT](https://img.shields.io/badge/JWT-000000?logo=jsonwebtokens&logoColor=white) ![BCrypt](https://img.shields.io/badge/BCrypt-338?logo=letsencrypt&logoColor=white) |
+| **Validación** | ![FluentValidation](https://img.shields.io/badge/FluentValidation-512BD4?logo=dotnet&logoColor=white) |
+| **Documentos** | ![QuestPDF](https://img.shields.io/badge/QuestPDF-E2574C?logo=adobeacrobatreader&logoColor=white) |
+| **Pruebas** | ![xUnit](https://img.shields.io/badge/xUnit-5C2D91?logo=dotnet&logoColor=white) |
+| **Herramientas** | ![Swagger](https://img.shields.io/badge/Swagger-85EA2D?logo=swagger&logoColor=black) ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white) ![Git](https://img.shields.io/badge/Git-F05032?logo=git&logoColor=white) |
+## Estructura
 
 ```
 src/
-  GestionOperativa.Domain          Entidades y reglas de negocio (sin dependencias)
-  GestionOperativa.Application     Casos de uso, DTOs, validadores (FluentValidation), interfaces
-  GestionOperativa.Infrastructure  EF Core (SQL Server), JWT, BCrypt, PDF (QuestPDF), datos semilla
-  GestionOperativa.Api             Controllers, seguridad, manejo global de errores, Swagger
-tests/GestionOperativa.Tests       Pruebas xUnit de dominio y validaciones
-frontend/                          Angular 19 (standalone, signals, formularios reactivos)
+  GestionOperativa.Domain          Entidades y reglas de negocio
+  GestionOperativa.Application     Casos de uso, DTOs y validaciones
+  GestionOperativa.Infrastructure  Base de datos, JWT, PDF y datos de ejemplo
+  GestionOperativa.Api             Controladores y configuración de la API
+tests/                             Pruebas unitarias
+frontend/                          Aplicación Angular
 ```
 
-Dependencias: `Domain ← Application ← Infrastructure`, y `Api` referencia Application + Infrastructure.
+## Cómo ejecutarlo
 
-Decisiones clave: el stock solo cambia mediante movimientos; las facturas son inmutables (solo se anulan);
-las fechas se guardan en UTC; las reglas de negocio viven en el dominio; los errores de la API usan `ProblemDetails`.
-
-## Requisitos
-
-- [.NET SDK 8](https://dotnet.microsoft.com/download/dotnet/8.0)
-- [Node.js 20 o 22 LTS](https://nodejs.org/)
-- SQL Server (Express o LocalDB)
-
-## Ejecutar (PowerShell)
-
-Opción rápida, desde la carpeta del proyecto:
-
-```powershell
-.\iniciar.ps1
-```
-
-Abre dos ventanas (API y front). O manualmente:
-
-```powershell
-# Terminal 1 — API  (http://localhost:5065, Swagger en /swagger)
-dotnet run --project src/GestionOperativa.Api --launch-profile http
-
-# Terminal 2 — Front  (http://localhost:4200)
-cd frontend
-npm install
-npm start
-```
-
-Al primer arranque la API **crea la base de datos `GestionOperativaV2`** y carga datos de demostración
-(productos, clientes y ~30 días de ventas).
+Requisitos: .NET SDK 8, Node.js 20 o 22 y SQL Server (Express o LocalDB).
 
 ### Usuarios de demostración
 
@@ -80,56 +57,8 @@ Al primer arranque la API **crea la base de datos `GestionOperativaV2`** y carga
 | Operador | `operador@gestion.com` | `Operador123*` |
 | Auditor | `auditor@gestion.com` | `Auditor123*` |
 
-### Otra instancia de SQL Server
+> Solo para entorno local. En producción cambia las contraseñas, define tu propia clave JWT y desactiva los datos de ejemplo.
 
-Edita `ConnectionStrings:DefaultConnection` en `src/GestionOperativa.Api/appsettings.json`. Ejemplo LocalDB:
+## Autor
 
-```
-Server=(localdb)\MSSQLLocalDB;Database=GestionOperativaV2;Trusted_Connection=True;TrustServerCertificate=True
-```
-
-### Pruebas
-
-```powershell
-dotnet test
-```
-
-## Configuración
-
-| Clave | Descripción |
-|---|---|
-| `Jwt:Key` | Clave de firma (mínimo 32 caracteres). En desarrollo está en `appsettings.Development.json` |
-| `Facturacion:PorcentajeIva` | IVA aplicado (15 por defecto) |
-| `Empresa:*` | Datos que se imprimen en el PDF |
-| `Cors:Origins` | Orígenes permitidos para el front |
-| `Database:UseMigrations` | `true` para usar migraciones de EF en lugar de `EnsureCreated` |
-| `Seed:DatosDemo` | Carga datos de ejemplo (solo `true` en desarrollo) |
-| `Seed:AdminPassword` | Contraseña del admin inicial si la BD está vacía |
-
-### Migraciones (opcional)
-
-```powershell
-dotnet tool install --global dotnet-ef
-dotnet ef migrations add Inicial --project src/GestionOperativa.Infrastructure --startup-project src/GestionOperativa.Api
-# y en appsettings: "Database": { "UseMigrations": true }
-```
-
-## Producción
-
-- Define `Jwt__Key` (variable de entorno o secretos), `ConnectionStrings__DefaultConnection` y `Seed__AdminPassword`.
-- Deja `Seed:DatosDemo` en `false` y **cambia la contraseña del administrador**.
-- En `frontend/src/app/pages/login.component.ts` pon `mostrarDemo = false` (quita los accesos rápidos).
-- Compila el front con `npm run build` y sírvelo bajo el mismo dominio que la API (o ajusta `environment.apiUrl` y `Cors:Origins`).
-
-## Subir a GitHub
-
-```powershell
-git init
-git add .
-git commit -m "feat: sistema de gestion operativa (API .NET 8 + Angular)"
-git branch -M main
-git remote add origin https://github.com/TU_USUARIO/gestion-operativa.git
-git push -u origin main
-```
-
-Hay una pauta de commits sugerida en `docs/COMMITS.md`.
+**Xavier Matos** · [GitHub](https://github.com/endrickxd) · [Portafolio](https://endricdev.netlify.app)
