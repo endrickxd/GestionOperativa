@@ -1,10 +1,12 @@
-﻿using FluentValidation;
+using FluentValidation;
 using GestionOperativa.Application.Common.Exceptions;
+using GestionOperativa.Domain.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GestionOperativa.Api.Middleware;
 
+/// <summary>Convierte las excepciones de la aplicación en respuestas HTTP con formato ProblemDetails.</summary>
 public class GlobalExceptionHandler : IExceptionHandler
 {
     private readonly ILogger<GlobalExceptionHandler> _logger;
@@ -14,6 +16,13 @@ public class GlobalExceptionHandler : IExceptionHandler
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        // El cliente canceló la petición: no es un error del servidor
+        if (exception is OperationCanceledException)
+        {
+            httpContext.Response.StatusCode = 499;
+            return true;
+        }
+
         var problem = new ProblemDetails { Instance = httpContext.Request.Path };
 
         switch (exception)
@@ -23,7 +32,7 @@ public class GlobalExceptionHandler : IExceptionHandler
                 problem.Title = "Error de validación";
                 problem.Extensions["errors"] = ve.Errors
                     .GroupBy(e => e.PropertyName)
-                    .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
+                    .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).Distinct().ToArray());
                 break;
 
             case UnauthorizedAccessException:
@@ -39,7 +48,7 @@ public class GlobalExceptionHandler : IExceptionHandler
                 break;
 
             case ConflictException:
-            case InvalidOperationException:   // reglas del dominio (ej. stock insuficiente)
+            case DomainException:             // reglas del dominio (ej. stock insuficiente)
                 problem.Status = StatusCodes.Status409Conflict;
                 problem.Title = "Conflicto";
                 problem.Detail = exception.Message;
@@ -52,6 +61,7 @@ public class GlobalExceptionHandler : IExceptionHandler
                 break;
 
             default:
+                // El detalle real solo va al log: puede revelar datos internos
                 _logger.LogError(exception, "Error no controlado en {Path}", httpContext.Request.Path);
                 problem.Status = StatusCodes.Status500InternalServerError;
                 problem.Title = "Error interno del servidor";

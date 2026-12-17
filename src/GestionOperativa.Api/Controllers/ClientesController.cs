@@ -1,4 +1,4 @@
-﻿using GestionOperativa.Api.Security;
+using GestionOperativa.Api.Security;
 using GestionOperativa.Application.Common.Models;
 using GestionOperativa.Application.Features.Clientes;
 using Microsoft.AspNetCore.Authorization;
@@ -17,9 +17,8 @@ public class ClientesController : ControllerBase
 
     [HttpGet]
     public async Task<ActionResult<PagedResult<ClienteDto>>> Listar(
-        [FromQuery] string? buscar, [FromQuery] int pagina = 1, [FromQuery] int tamano = 10,
-        CancellationToken ct = default)
-        => Ok(await _service.ListarAsync(buscar, pagina, tamano, ct));
+        [FromQuery] ClienteFiltro filtro, CancellationToken ct)
+        => Ok(await _service.ListarAsync(filtro, ct));
 
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ClienteDto>> Obtener(int id, CancellationToken ct)
@@ -38,4 +37,12 @@ public class ClientesController : ControllerBase
     public async Task<ActionResult<ClienteDto>> Actualizar(
         int id, ActualizarClienteRequest request, CancellationToken ct)
         => Ok(await _service.ActualizarAsync(id, request, ct));
+
+    [HttpDelete("{id:int}")]
+    [Authorize(Roles = Roles.Administrador)]
+    public async Task<IActionResult> Desactivar(int id, CancellationToken ct)
+    {
+        await _service.DesactivarAsync(id, ct);
+        return NoContent();
+    }
 }

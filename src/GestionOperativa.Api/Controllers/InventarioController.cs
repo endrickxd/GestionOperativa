@@ -1,4 +1,4 @@
-﻿using GestionOperativa.Api.Security;
+using GestionOperativa.Api.Security;
 using GestionOperativa.Application.Common.Models;
 using GestionOperativa.Application.Features.Inventario;
 using Microsoft.AspNetCore.Authorization;
@@ -37,6 +37,14 @@ public class InventarioController : ControllerBase
     public async Task<ActionResult<PagedResult<MovimientoDto>>> Movimientos(
         [FromQuery] MovimientoFiltro filtro, CancellationToken ct)
         => Ok(await _service.ListarMovimientosAsync(filtro, ct));
+
+    [HttpGet("movimientos/csv")]
+    [Authorize(Roles = Roles.AdminYAuditor)]
+    public async Task<IActionResult> MovimientosCsv([FromQuery] MovimientoFiltro filtro, CancellationToken ct)
+    {
+        var contenido = await _service.ExportarMovimientosCsvAsync(filtro, ct);
+        return File(contenido, "text/csv; charset=utf-8", $"movimientos_{DateTime.Now:yyyyMMdd_HHmm}.csv");
+    }
 
     [HttpGet("alertas")]
     public async Task<ActionResult<IReadOnlyList<AlertaStockDto>>> Alertas(CancellationToken ct)

@@ -1,4 +1,4 @@
-﻿using GestionOperativa.Api.Security;
+using GestionOperativa.Api.Security;
 using GestionOperativa.Application.Common.Models;
 using GestionOperativa.Application.Features.Facturas;
 using Microsoft.AspNetCore.Authorization;
@@ -14,6 +14,9 @@ public class FacturasController : ControllerBase
     private readonly IFacturaService _service;
 
     public FacturasController(IFacturaService service) => _service = service;
+
+    [HttpGet("configuracion")]
+    public ActionResult<FacturaConfigDto> Configuracion() => Ok(_service.ObtenerConfiguracion());
 
     [HttpGet]
     public async Task<ActionResult<PagedResult<FacturaResumenDto>>> Listar(
