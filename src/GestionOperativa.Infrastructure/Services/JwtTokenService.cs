@@ -1,4 +1,4 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using GestionOperativa.Application.Common.Interfaces;
@@ -17,11 +17,15 @@ public class JwtTokenService : IJwtTokenService
 
     public JwtTokenService(IConfiguration config)
     {
-        _key = config["Jwt:Key"]
-            ?? throw new InvalidOperationException("Falta la configuración 'Jwt:Key' (User Secrets).");
+        _key = config["Jwt:Key"] ?? "";
+        if (_key.Length < 32)
+            throw new InvalidOperationException(
+                "Falta la configuración 'Jwt:Key' (mínimo 32 caracteres). " +
+                "En desarrollo está en appsettings.Development.json; en producción usa variables de entorno o User Secrets.");
+
         _issuer = config["Jwt:Issuer"] ?? "GestionOperativa.Api";
         _audience = config["Jwt:Audience"] ?? "GestionOperativa.Web";
-        _minutos = int.TryParse(config["Jwt:ExpirationMinutes"], out var m) ? m : 60;
+        _minutos = int.TryParse(config["Jwt:ExpirationMinutes"], out var m) && m > 0 ? m : 60;
     }
 
     public (string Token, DateTime ExpiraEn) Generar(Usuario usuario)

@@ -1,7 +1,8 @@
-﻿using GestionOperativa.Api.Security;
+using GestionOperativa.Api.Security;
 using GestionOperativa.Application.Features.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GestionOperativa.Api.Controllers;
 
@@ -15,15 +16,20 @@ public class AuthController : ControllerBase
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("login")]
     public async Task<ActionResult<LoginResponse>> Login(LoginRequest request, CancellationToken ct)
         => Ok(await _auth.LoginAsync(request, ct));
 
     [HttpGet("me")]
     [Authorize]
-    public IActionResult Me() => Ok(new
+    public async Task<ActionResult<PerfilDto>> Me(CancellationToken ct)
+        => Ok(await _auth.ObtenerPerfilAsync(User.GetUserId(), ct));
+
+    [HttpPost("cambiar-password")]
+    [Authorize]
+    public async Task<IActionResult> CambiarPassword(CambiarPasswordRequest request, CancellationToken ct)
     {
-        id = User.GetUserId(),
-        nombre = User.Identity?.Name,
-        rol = User.FindFirst("role")?.Value
-    });
+        await _auth.CambiarPasswordAsync(User.GetUserId(), request, ct);
+        return NoContent();
+    }
 }

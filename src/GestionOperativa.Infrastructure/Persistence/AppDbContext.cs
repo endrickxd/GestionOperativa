@@ -1,4 +1,4 @@
-﻿using GestionOperativa.Application.Common.Interfaces;
+using GestionOperativa.Application.Common.Interfaces;
 using GestionOperativa.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,5 +19,12 @@ public class AppDbContext : DbContext, IAppDbContext
     {
         // Carga automáticamente todas las clases IEntityTypeConfiguration<T> del proyecto
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // SQL Server devuelve las fechas sin zona horaria; así la API las serializa como UTC ("...Z")
+        // y el navegador las muestra en la hora local del usuario.
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
     }
 }

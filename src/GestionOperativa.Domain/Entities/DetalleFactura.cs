@@ -1,4 +1,4 @@
-﻿using GestionOperativa.Domain.Common;
+using GestionOperativa.Domain.Common;
 
 namespace GestionOperativa.Domain.Entities;
 

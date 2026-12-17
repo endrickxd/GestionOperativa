@@ -1,4 +1,4 @@
-﻿namespace GestionOperativa.Domain.Common;
+namespace GestionOperativa.Domain.Common;
 
 public abstract class BaseEntity
 {

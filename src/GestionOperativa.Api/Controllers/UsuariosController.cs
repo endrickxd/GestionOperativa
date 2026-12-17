@@ -1,4 +1,4 @@
-﻿using GestionOperativa.Api.Security;
+using GestionOperativa.Api.Security;
 using GestionOperativa.Application.Features.Usuarios;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -25,10 +25,23 @@ public class UsuariosController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, dto);
     }
 
-    [HttpPut("{id:int}/desactivar")]
-    public async Task<IActionResult> Desactivar(int id, CancellationToken ct)
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<UsuarioDto>> Actualizar(
+        int id, ActualizarUsuarioRequest request, CancellationToken ct)
+        => Ok(await _service.ActualizarAsync(id, request, User.GetUserId(), ct));
+
+    [HttpPut("{id:int}/estado")]
+    public async Task<IActionResult> CambiarEstado(int id, CambiarEstadoRequest request, CancellationToken ct)
     {
-        await _service.DesactivarAsync(id, User.GetUserId(), ct);
+        await _service.CambiarEstadoAsync(id, request.Activo, User.GetUserId(), ct);
+        return NoContent();
+    }
+
+    [HttpPut("{id:int}/password")]
+    public async Task<IActionResult> RestablecerPassword(
+        int id, RestablecerPasswordRequest request, CancellationToken ct)
+    {
+        await _service.RestablecerPasswordAsync(id, request, ct);
         return NoContent();
     }
 }
