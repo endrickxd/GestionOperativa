@@ -1,8 +1,12 @@
-﻿using GestionOperativa.Domain.Common;
+using GestionOperativa.Domain.Common;
 using GestionOperativa.Domain.Enums;
 
 namespace GestionOperativa.Domain.Entities;
 
+/// <summary>
+/// Registro inmutable de un cambio de stock.
+/// Cantidad es positiva si el stock sube y negativa si baja.
+/// </summary>
 public class MovimientoInventario : BaseEntity
 {
     public int ProductoId { get; private set; }
@@ -23,6 +27,6 @@ public class MovimientoInventario : BaseEntity
         Cantidad = cantidad;
         StockResultante = stockResultante;
         UsuarioId = usuarioId;
-        Motivo = motivo;
+        Motivo = string.IsNullOrWhiteSpace(motivo) ? null : motivo.Trim();
     }
 }

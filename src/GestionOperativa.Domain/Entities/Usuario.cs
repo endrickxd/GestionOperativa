@@ -1,4 +1,4 @@
-﻿using GestionOperativa.Domain.Common;
+using GestionOperativa.Domain.Common;
 using GestionOperativa.Domain.Enums;
 
 namespace GestionOperativa.Domain.Entities;
@@ -11,16 +11,24 @@ public class Usuario : BaseEntity
     public RolUsuario Rol { get; private set; }
     public bool Activo { get; private set; } = true;
 
-    private Usuario() { } 
+    private Usuario() { } // requerido por EF Core
 
     public Usuario(string nombreCompleto, string email, string passwordHash, RolUsuario rol)
     {
-        NombreCompleto = nombreCompleto;
+        NombreCompleto = nombreCompleto.Trim();
         Email = email.Trim().ToLowerInvariant();
         PasswordHash = passwordHash;
         Rol = rol;
     }
 
+    public void ActualizarDatos(string nombreCompleto, RolUsuario rol)
+    {
+        NombreCompleto = nombreCompleto.Trim();
+        Rol = rol;
+    }
+
+    public void EstablecerPassword(string passwordHash) => PasswordHash = passwordHash;
+
+    public void Activar() => Activo = true;
     public void Desactivar() => Activo = false;
-    public void CambiarRol(RolUsuario rol) => Rol = rol;
 }
