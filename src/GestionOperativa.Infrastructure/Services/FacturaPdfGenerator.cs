@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using GestionOperativa.Application.Features.Facturas;
 using Microsoft.Extensions.Configuration;
 using QuestPDF.Fluent;
@@ -56,8 +56,13 @@ public class FacturaPdfGenerator : IFacturaPdfGenerator
                         col.Item().AlignRight().Text($"Fecha: {fecha:dd/MM/yyyy HH:mm}");
 
                         if (f.Anulada)
+                        {
                             col.Item().AlignRight().Text("ANULADA")
                                 .Bold().FontSize(14).FontColor(Colors.Red.Medium);
+
+                            if (!string.IsNullOrWhiteSpace(f.MotivoAnulacion))
+                                col.Item().AlignRight().Text($"Motivo: {f.MotivoAnulacion}").FontSize(9);
+                        }
                     });
                 });
 
